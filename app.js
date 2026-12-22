@@ -36,10 +36,11 @@
     return padrao();
   }
   let S = carregar();
-  function salvar() {
+  const NV = window.Nuvem || { ativa: false, ligada: () => false, dosPais: () => false, agendar() { }, comecar() { } };
+  function salvar(soTempo) {
     S.atualizado = Date.now();
     try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) { }
-    if (typeof window.sincronizar === 'function') window.sincronizar(S);
+    if (soTempo !== true) NV.agendar();   // o tempo de tela vai junto no envio de 30 em 30 s
   }
   window.__estado = () => S;
   window.__recarregar = () => { S = carregar(); inicio(); };
@@ -63,7 +64,8 @@
     return b;
   }
   let geracao = 0;
-  function tela(html) { geracao++; app.innerHTML = html; window.scrollTo(0, 0); }
+  let telaAtual = '', mudo = false;
+  function tela(html) { geracao++; telaAtual = ''; app.innerHTML = html; window.scrollTo(0, 0); }
   /* espera e só continua se a tela não mudou nesse meio tempo */
   function depois(ms, fn) { const g = geracao; setTimeout(() => { if (g === geracao) fn(); }, ms); }
   const on = (sel, fn) => app.querySelectorAll(sel).forEach(el => el.addEventListener('click', fn));
@@ -86,6 +88,7 @@
     return null;
   }
   function falar(t, cb) {
+    if (mudo) return;
     if (!temVoz || !t) { if (cb) cb(); return; }
     const s = N(t), partes = [];
     s.replace(/\[en:([^\]]+)\]|([^\[]+)/g, (m, en, pt) => {
@@ -123,7 +126,7 @@
   setInterval(() => {
     if (contando && document.visibilityState === 'visible') {
       const d = hoje(); S.tela[d] = (S.tela[d] || 0) + 1;
-      if (S.tela[d] % 15 === 0) salvar();
+      if (S.tela[d] % 15 === 0) salvar(true);
     }
   }, 1000);
   const limiteSeg = () => (S.limiteMin + (S.extra[hoje()] || 0)) * 60;
@@ -178,6 +181,7 @@
   function inicio() {
     contando = false;
     if (!S.nome) return pedirNome();
+    if (NV.dosPais()) return pedirPin(areaPais);   // celular dos pais: não gasta o tempo de tela dele
     if (!S.diag) return boasVindas();
     if (tempoAcabou()) return fimDoTempo();
     contando = true;
@@ -214,6 +218,7 @@
       </div>
       <button class="canto" id="bt-pais">👨‍👩‍👦 Pais</button>
     `);
+    telaAtual = 'inicio';
     on('[data-aula]', ev => {
       const id = ev.currentTarget.dataset.aula, ex = ev.currentTarget.dataset.extra === '1';
       if (tempoAcabou()) return fimDoTempo();
@@ -240,8 +245,10 @@
         <input id="in-nome1" autocomplete="off" placeholder="Nome ou apelido" style="font:inherit;font-size:28px;padding:12px 18px;border-radius:18px;border:0;width:min(320px,80vw)">
         <button class="btn grande verde">Pronto ▶</button>
       </form>
-      <div style="color:var(--suave);font-size:18px;max-width:560px">O nome fica salvo só neste aparelho e dá para mudar depois na área dos pais.</div>
+      <div style="color:var(--suave);font-size:18px;max-width:560px">Dá para mudar o nome depois, na área dos pais.</div>
+      ${NV.ativa && !NV.ligada() ? '<button class="btn claro peq" id="bt-entrar">Já usamos em outro aparelho: entrar</button>' : ''}
     </div>`);
+    on('#bt-entrar', () => telaEntrar(inicio));
     app.querySelector('#f-nome').addEventListener('submit', ev => {
       ev.preventDefault();
       const n = app.querySelector('#in-nome1').value.trim(); if (!n) return;
@@ -269,6 +276,7 @@
       <div class="pill">⭐ ${S.estrelas} estrelas</div>
       ${missoesPendentes().length ? `<button class="btn ouro" id="bt-missoes">🎯 Ver missões fora da tela</button>` : ''}
       </div><button class="canto" id="bt-pais">👨‍👩‍👦 Pais</button>`);
+    telaAtual = 'fim';
     on('#bt-pais', () => pedirPin(areaPais));
     on('#bt-missoes', listaMissoes);
     falar(msg);
@@ -548,6 +556,78 @@
     desenha(criando ? 'Crie uma senha de 4 números para a área dos pais' : 'Senha dos pais');
   }
 
+  /* ---------- progresso na internet ---------- */
+  const temProgresso = () => !!S.diag || Object.keys(S.aulas).length > 0;
+  function telaEntrar(voltar) {
+    contando = false;
+    tela(`<div class="pais"><div class="topo"><div class="tit"><h1 style="font-size:28px">☁️ Guardar na internet</h1><div class="sub">Entre com o login da família, uma vez em cada aparelho.</div></div></div>
+      <form id="f-entrar" class="bloco">
+        <div class="linha"><label>E-mail:<br><input id="in-email" type="email" autocomplete="username" required size="26"></label></div>
+        <div class="linha"><label>Senha:<br><input id="in-senha" type="password" autocomplete="current-password" required size="26"></label></div>
+        <div class="linha"><label>Quem usa este aparelho?<br><select id="in-papel"><option value="crianca">A criança (tablet de estudo)</option><option value="pais">Os pais (só acompanhar)</option></select></label></div>
+        <div class="muted">No aparelho dos pais o app abre direto na área dos pais e não gasta o tempo de tela da criança. Não use o login das finanças.</div>
+        <div class="linha"><button class="btn verde" id="bt-ok">Entrar</button><button type="button" class="btn" id="bt-cancela">Voltar</button></div>
+        <div class="erro" id="msg-erro" role="alert"></div>
+      </form></div>`);
+    on('#bt-cancela', () => voltar());
+    app.querySelector('#f-entrar').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const g = geracao, v = q => app.querySelector(q).value, papel = v('#in-papel');
+      const bt = app.querySelector('#bt-ok'); bt.disabled = true; bt.textContent = 'Entrando...';
+      try {
+        const linha = await NV.entrar(v('#in-email').trim(), v('#in-senha'));
+        if (g !== geracao) return;
+        if (temProgresso() && !NV.temBase()) return telaJuntar(linha, papel);
+        concluirEntrada(papel);
+      } catch (e) {
+        if (g !== geracao) return;
+        bt.disabled = false; bt.textContent = 'Entrar';
+        app.querySelector('#msg-erro').textContent = {
+          senha: 'E-mail ou senha não conferem.', rede: 'Sem internet agora. Tente de novo.',
+          financas: 'Este é o login das finanças. Por segurança, use o login da família criado para os estudos.'
+        }[e.tipo] || 'Não consegui entrar agora. Tente de novo em alguns minutos.';
+      }
+    });
+  }
+  function telaJuntar(linha, papel) {
+    const n = Object.keys(S.aulas).length, r = linha ? Object.keys(linha.dados.aulas || {}).length : 0;
+    tela(`<div class="pais"><h1 style="font-size:28px">Este aparelho já tem progresso</h1>
+      <div class="bloco">Neste aparelho: <b>${n}</b> aula(s) e <b>${S.estrelas}</b> ⭐.<br>${linha ? `Na internet: <b>${r}</b> aula(s) e <b>${linha.dados.estrelas || 0}</b> ⭐.` : 'Na internet ainda não há nada guardado.'}
+        <div class="linha"><button class="btn verde" id="bt-junta">É da criança: ${linha ? 'juntar os dois' : 'enviar para a internet'}</button></div>
+        <div class="linha"><button class="btn" id="bt-descarta">Era só teste nosso: não enviar</button></div>
+        <div class="muted">Se escolher "era só teste", o progresso deste aparelho sai do app, mas uma cópia fica guardada nele.</div></div></div>`);
+    on('#bt-junta', () => concluirEntrada(papel));
+    on('#bt-descarta', () => {
+      try { localStorage.setItem(CHAVE + '-antes-de-entrar', JSON.stringify(S)); } catch (e) { }
+      const vz = S.vozes, nome = linha ? '' : S.nome, pin = linha ? '' : S.pin;
+      S = padrao(); S.vozes = vz; S.nome = nome; S.pin = pin; salvar();
+      concluirEntrada(papel);
+    });
+  }
+  async function concluirEntrada(papel) {
+    tela('<div class="centro"><div class="pergunta">☁️ Buscando o progresso...</div></div>');
+    const g = geracao;
+    await NV.ligar(papel);
+    if (g === geracao) inicio();
+  }
+  function blocoNuvem() {
+    if (!NV.ativa) return '<div class="muted">O progresso fica salvo só neste aparelho.</div>';
+    if (!NV.ligada()) return '<div>⚠️ O progresso está salvo <b>só neste aparelho</b>.</div><div class="linha"><button class="btn verde" id="bt-entrar">Guardar na internet</button></div>';
+    const s = NV.situacao(), q = s.salvoEm ? new Date(s.salvoEm) : null;
+    const quando = q ? dataBR(iso(q)) + ' às ' + String(q.getHours()).padStart(2, '0') + ':' + String(q.getMinutes()).padStart(2, '0') : 'ainda não';
+    const t = { ok: '✅ Guardado na internet.', rede: '📴 Sem internet. Está salvo no aparelho e será enviado quando a conexão voltar.', login: '⚠️ O login venceu. Entre de novo para voltar a enviar.' }[s.tipo] || '⚠️ O serviço não respondeu. Está salvo no aparelho e vou tentar de novo.';
+    return `<div>${t}</div><div class="muted">Último envio: ${quando} · aparelho ${NV.dosPais() ? 'dos pais' : 'da criança'}</div>
+      <div class="linha">${s.tipo === 'login' ? '<button class="btn verde" id="bt-entrar">Entrar de novo</button>' : '<button class="btn" id="bt-sync">Atualizar agora</button>'}<button class="btn" id="bt-desligar">Sair deste aparelho</button></div>`;
+  }
+  /* redesenha a tela atual sem falar de novo e sem perder a posição */
+  function redesenhar() {
+    const f = document.activeElement;
+    if (telaAtual === 'pais' && f && /INPUT|SELECT/.test(f.tagName)) return;
+    const y = window.scrollY; mudo = true;
+    try { if (telaAtual === 'inicio' || telaAtual === 'fim') inicio(); else if (telaAtual === 'pais') areaPais(); } finally { mudo = false; }
+    window.scrollTo(0, y);
+  }
+
   let confirmaApagar = false;
   function areaPais(rolarPara) {
     contando = false;
@@ -573,7 +653,10 @@
     const hojeM = materiasDe(d);
     tela(`<div class="pais">
       <div class="topo"><div class="tit"><h1 style="font-size:28px">👨‍👩‍👦 Área dos pais</h1><div class="sub">${esc(S.nome)} · Período ${C.periodo}, semana ${semanaAtual()} de ${C.semanasPeriodo} · aulas prontas até a semana ${C.semanasProntas}</div></div>
-        <button class="btn" id="bt-sair">Voltar para o ${esc(S.nome)} ▶</button></div>
+        ${NV.dosPais() ? '' : `<button class="btn" id="bt-sair">Voltar para o ${esc(S.nome)} ▶</button>`}</div>
+
+      <h2>☁️ Progresso na internet</h2>
+      <div class="bloco">${blocoNuvem()}</div>
 
       <h2>Resumo</h2>
       <div class="bloco">⭐ <b>${S.estrelas}</b> estrelas · 🎯 missões feitas: <b>${Object.keys(S.missoes).length}</b> · pendentes: <b>${pend.length}</b><br>
@@ -597,7 +680,7 @@
       <h2>Teste de entrada</h2>
       <div class="bloco">${dg ? `Feito em ${dataBR(dg.data)}. Leitura: <b>${dg.leitura.ac} de ${dg.leitura.t}</b> · Contas: <b>${dg.contas.ac} de ${dg.contas.t}</b> (acertos de primeira).<br>
         <span class="muted">${(dg.det || []).map(x => (x.ok ? '✅ ' : '❌ ') + esc(x.p)).join('<br>')}</span><br>${leituraDiag(dg)}
-        <div class="linha"><button class="btn" id="bt-rediag">Refazer o teste de entrada</button></div>` : '<span class="muted">Ainda não feito (aparece na primeira vez que ele abre).</span>'}</div>
+        ${NV.dosPais() ? '' : '<div class="linha"><button class="btn" id="bt-rediag">Refazer o teste de entrada</button></div>'}` : '<span class="muted">Ainda não feito (aparece na primeira vez que ele abre).</span>'}</div>
 
       <h2>Ajustes</h2>
       <div class="bloco">
@@ -626,13 +709,17 @@
         }).join('')}</div>`).join('')}</div>
 
       <h2>Cópia de segurança</h2>
-      <div class="bloco"><div class="muted">Por enquanto o progresso fica salvo só neste aparelho. Na etapa 3 ele passa a ficar salvo na internet (vocês dois veem pelo celular).</div>
+      <div class="bloco"><div class="muted">Baixe um arquivo com todo o progresso, por garantia.${NV.ligada() ? ' Atenção: "Apagar tudo" apaga em todos os aparelhos e na internet.' : ''}</div>
         <div class="linha"><button class="btn" id="bt-baixar">Baixar cópia</button>
         <label class="btn" style="display:inline-block">Carregar cópia<input type="file" id="in-arq" accept=".json" hidden></label>
         <button class="btn" id="bt-apagar" style="background:#7a2a2a">${confirmaApagar ? 'Tem certeza? Toque de novo' : 'Apagar tudo'}</button></div></div>
       <div style="height:40px"></div>
     </div>`);
 
+    telaAtual = 'pais';
+    on('#bt-entrar', () => telaEntrar(areaPais));
+    on('#bt-sync', async () => { await NV.sync(); if (telaAtual === 'pais') redesenhar(); });
+    on('#bt-desligar', async () => { await NV.sair(); areaPais(); });
     on('#bt-sair', () => { confirmaApagar = false; inicio(); });
     on('[data-missao]', ev => { S.missoes[ev.currentTarget.dataset.missao] = d; S.estrelas += 2; salvar(); areaPais(); });
     on('#bt-rediag', () => { rodarAula(C.diag, {}); });
@@ -683,4 +770,14 @@
   /* ---------- começar ---------- */
   ceu();
   inicio();
+  NV.comecar({
+    obter: () => S,
+    aplicar: m => {
+      const vz = S.vozes; S = Object.assign(padrao(), m); S.vozes = vz;
+      S.atualizado = Date.now();
+      try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) { }
+      redesenhar();
+    },
+    mudou: () => { if (telaAtual === 'pais') redesenhar(); }
+  });
 })();
