@@ -29,7 +29,8 @@
 
   /* ---------- estado ---------- */
   const padrao = () => ({ v: 1, nome: '', gato: 'Miau', vozes: {}, pin: '', limiteMin: 30, velocidade: 0.9, inicio: '',
-    semana: JSON.parse(JSON.stringify(SEMANA_PADRAO)), trocas: {}, aulas: {}, missoes: {}, tela: {}, extra: {}, estrelas: 0, diag: null });
+    semana: JSON.parse(JSON.stringify(SEMANA_PADRAO)), trocas: {}, aulas: {}, missoes: {}, tela: {}, extra: {}, estrelas: 0, diag: null,
+    turbo: {}, desafioModo: 'auto', ditado: true });
   function carregar() {
     try { const x = JSON.parse(localStorage.getItem(CHAVE)); if (x && x.v) return Object.assign(padrao(), x); } catch (e) { }
     return padrao();
@@ -137,6 +138,8 @@
   const materiaFeitaHoje = m => feitasNoDia(hoje()).some(id => C.aulas[id].m === m && !S.aulas[id].extra);
   const semanaAtual = () => S.inicio ? Math.floor((deIso(segundaDe(hoje())) - deIso(S.inicio)) / (7 * 864e5)) + 1 : 1;
   const missoesPendentes = () => Object.keys(S.aulas).filter(id => C.aulas[id] && C.aulas[id].missao && !S.missoes[id]);
+  /* desafio: automático = liga quando ele acerta tudo, desliga se ficar abaixo de 70% */
+  const turboDe = m => S.desafioModo === 'sempre' ? true : S.desafioModo === 'nunca' ? false : S.turbo[m] !== false;
   function planetaAtual() { let r = null; VIAGEM.forEach(v => { if (S.estrelas >= v.e) r = v; }); return r; }
   const proximoPlaneta = () => VIAGEM.find(v => S.estrelas < v.e) || null;
 
@@ -273,7 +276,9 @@
 
   /* ---------- aula ---------- */
   function rodarAula(a, op) {
-    const run = { a, previa: !!op.previa, extra: !!op.extra, i: 0, acertos: 0, res: [], erros: [], ganhas: 0, t0: Date.now() };
+    const comDesafio = a.desafio && a.desafio.length && (op.previa || turboDe(a.m));
+    const exs = a.ex.concat(comDesafio ? a.desafio.map(x => Object.assign({}, x, { desafio: true })) : []);
+    const run = { a, ex: exs, previa: !!op.previa, extra: !!op.extra, i: 0, acertos: 0, dAc: 0, dTot: comDesafio ? a.desafio.length : 0, res: [], erros: [], ganhas: 0, t0: Date.now() };
     contando = !run.previa;
     mostrarSlide(run, 0);
   }
@@ -308,17 +313,40 @@
   }
 
   function mostrarEx(run) {
-    if (run.i >= run.a.ex.length) return resultado(run);
+    if (run.i >= run.ex.length) return resultado(run);
     if (!run.previa && tempoAcabou() && run.i === 0) return fimDoTempo();
-    const x = run.a.ex[run.i];
+    const x = run.ex[run.i];
+    if (x.desafio && !run.avisou) { run.avisou = true; return avisoDesafio(run); }
     window.__exAtual = x;
     (x.tipo === 's' ? exSeq : exEscolha)(run, x);
   }
 
-  function cabecalhoEx(run, x) {
-    return `${topoAula(run, run.i / run.a.ex.length)}
+  function avisoDesafio(run) {
+    window.__exAtual = { tipo: 'aviso' };
+    const perf = run.acertos === run.a.ex.length;
+    const msg = (perf ? `Você acertou tudo, ${S.nome}! ` : `Muito bem, ${S.nome}! `) + 'Agora vem o desafio: perguntas mais difíceis. Cada acerto vale mais uma estrela!';
+    tela(`${topoAula(run, run.i / run.ex.length)}
       <div class="centro">
-        <div class="pergunta">${esc(mostra(x.fala))}</div>
+        <div class="visual">🔥</div>
+        <div class="fala-gato">${gato()}<div class="balao">${esc(msg)}</div></div>
+        <button class="btn grande ouro" id="bt-desafio">Bora! 🔥</button>
+      </div>`);
+    on('#bt-casa', () => sair(run));
+    on('#bt-ouvir', () => falar(msg));
+    on('#bt-desafio', () => { som('festa'); window.__exAtual = run.ex[run.i]; (run.ex[run.i].tipo === 's' ? exSeq : exEscolha)(run, run.ex[run.i]); });
+    falar(msg);
+  }
+
+  /* ditado: nas aulas de montar palavra, a palavra não aparece escrita, só falada */
+  const ehDitado = (run, x) => S.ditado !== false && run.a.m === 'port' && x.tipo === 's' && x.itens !== 'NOME' && (x.ditado || /^Monte a palavra/.test(x.fala));
+  const falaDe = (run, x) => ehDitado(run, x) ? x.fala.replace(/[A-ZÁÂÃÉÊÍÓÔÕÚÇ]{2,}/g, w => w.toLowerCase()) : x.fala;
+
+  function cabecalhoEx(run, x) {
+    const pergunta = ehDitado(run, x) ? (x.ditado ? '🔊 Ouça a frase e monte!' : '🔊 Ouça a palavra e monte!') : mostra(x.fala);
+    return `${topoAula(run, run.i / run.ex.length)}
+      <div class="centro">
+        ${x.desafio ? '<span class="pill" style="background:#b5471b">🔥 Desafio</span>' : ''}
+        <div class="pergunta">${esc(pergunta)}</div>
         ${x.visual ? `<div class="visual ${x.miudo ? 'miudo' : ''}">${N(x.visual)}</div>` : ''}
         ${x.texto ? `<div class="texto-ler ${x.longo ? 'longo' : ''}">${N(x.texto)}</div>` : ''}`;
   }
@@ -330,7 +358,7 @@
         <div class="opcoes">${ops.map((o, k) => `<button class="op ${soEmoji(o.t) ? 'emoji' : ''}" data-k="${k}">${o.t}</button>`).join('')}</div>
       </div>`);
     on('#bt-casa', () => sair(run));
-    on('#bt-ouvir', () => falar(x.fala));
+    on('#bt-ouvir', () => falar(falaDe(run, x)));
     on('.op', ev => {
       if (fim) return;
       const b = ev.currentTarget, o = ops[+b.dataset.k];
@@ -340,7 +368,7 @@
       } else {
         if (b.classList.contains('errado')) return;
         tent++; b.classList.add('errado'); som('errado');
-        if (tent === 1) run.erros.push({ p: limpa(mostra(x.fala)) + (x.texto ? ' — "' + limpa(N(x.texto)) + '"' : ''), r: limpa(o.t) || o.t });
+        if (tent === 1) run.erros.push({ p: (x.desafio ? '🔥 ' : '') + limpa(mostra(x.fala)) + (x.texto ? ' — "' + limpa(N(x.texto)) + '"' : ''), r: limpa(o.t) || o.t });
         if (tent >= 2) {
           const k = ops.findIndex(z => z.certo), bc = app.querySelector(`.op[data-k="${k}"]`);
           bc.classList.add('dica');
@@ -349,7 +377,7 @@
         } else falar(x.dica || sorteia(QUASE));
       }
     });
-    falar(x.fala);
+    falar(falaDe(run, x));
   }
 
   function exSeq(run, x) {
@@ -362,7 +390,7 @@
         <div class="opcoes">${fichas.map((f, k) => `<button class="op seq ${soEmoji(f.t) ? 'emoji' : ''}" data-k="${k}">${f.t}</button>`).join('')}</div>
       </div>`);
     on('#bt-casa', () => sair(run));
-    on('#bt-ouvir', () => falar(x.fala));
+    on('#bt-ouvir', () => falar(falaDe(run, x)));
     on('.op', ev => {
       if (pos >= itens.length) return;
       const b = ev.currentTarget, f = fichas[+b.dataset.k];
@@ -374,7 +402,7 @@
       } else {
         erros++; b.classList.remove('errado'); void b.offsetWidth; b.classList.add('errado'); som('errado');
         setTimeout(() => b.classList.remove('errado'), 450);
-        if (erros === 1) run.erros.push({ p: limpa(mostra(x.fala)), r: 'errou a ordem (tocou ' + (limpa(f.t) || f.t) + ')' });
+        if (erros === 1) run.erros.push({ p: (x.desafio ? '🔥 ' : '') + limpa(mostra(x.fala)), r: 'errou a ordem (tocou ' + (limpa(f.t) || f.t) + ')' });
         if (erros >= 3) {
           const k = fichas.findIndex((z, i) => z.t === itens[pos] && !app.querySelector(`.op[data-k="${i}"]`).classList.contains('usado'));
           if (k >= 0) app.querySelector(`.op[data-k="${k}"]`).classList.add('dica');
@@ -382,12 +410,12 @@
         } else falar(sorteia(QUASE));
       }
     });
-    falar(x.fala);
+    falar(falaDe(run, x));
   }
 
   function acertou(run, primeira, el) {
     run.res.push(primeira);
-    if (primeira) { run.acertos++; run.ganhas++; voaEstrela(el); }
+    if (primeira) { if (run.ex[run.i].desafio) run.dAc++; else run.acertos++; run.ganhas++; voaEstrela(el); }
     som('certo');
     falar(primeira ? sorteia(ELOGIOS) : 'Isso! Agora você sabe!');
     depois(primeira ? 1500 : 1300, () => { run.i++; mostrarEx(run); });
@@ -410,6 +438,11 @@
       chegou = VIAGEM.filter(v => antes < v.e && S.estrelas >= v.e).pop() || null;
       const reg = { data: hoje(), acertos: run.acertos, total, erros: run.erros, seg: Math.round((Date.now() - run.t0) / 1000) };
       if (run.extra) reg.extra = true;
+      if (run.dTot) reg.desafio = { ac: run.dAc, t: run.dTot };
+      if (a.m !== 'diag') {
+        const pct = run.acertos / total;
+        if (pct === 1) S.turbo[a.m] = true; else if (pct < 0.7) S.turbo[a.m] = false;
+      }
       if (a.id === 'diag') {
         const area = n => { let ac = 0, t = 0; a.ex.forEach((x, i) => { if (x.area === n) { t++; if (run.res[i]) ac++; } }); return { ac, t }; };
         const det = a.ex.map((x, i) => ({ p: limpa(mostra(x.fala)), ok: !!run.res[i], area: x.area }));
@@ -423,6 +456,7 @@
     const msg = a.id === 'diag'
       ? `Pronto, ${S.nome}! Agora eu sei tudo o que você já sabe. A viagem vai começar!`
       : (run.acertos === total ? `Uau! Acertou tudo de primeira! Você ganhou ${run.ganhas} estrelas!` : `Muito bem! Você ganhou ${run.ganhas} estrelas!`) +
+        (run.dTot ? (run.dAc === run.dTot ? ' E venceu o desafio! 🔥' : ' O desafio era difícil mesmo, na próxima você consegue!') : '') +
         (chegou ? ` E o foguete chegou em ${chegou.n}!` : '');
     tela(`<div class="centro">
       <div class="estrelas-ganhas">${'⭐'.repeat(Math.min(run.ganhas, 10)) || '💪'}</div>
@@ -527,7 +561,8 @@
       const ids = C.ordem[m], feitas = ids.filter(id => S.aulas[id]);
       const ac = feitas.reduce((s, id) => s + S.aulas[id].acertos, 0), tot = feitas.reduce((s, id) => s + S.aulas[id].total, 0);
       const ult = feitas.map(id => S.aulas[id].data).sort().pop();
-      return `<tr><td>${MAT[m].ic} ${MAT[m].nome}</td><td>${feitas.length} de ${ids.length}</td><td>${tot ? Math.round(ac / tot * 100) + '%' : '—'}</td><td>${ult ? dataBR(ult) : '—'}</td></tr>`;
+      const dac = feitas.reduce((s, id) => s + ((S.aulas[id].desafio || {}).ac || 0), 0), dt = feitas.reduce((s, id) => s + ((S.aulas[id].desafio || {}).t || 0), 0);
+      return `<tr><td>${MAT[m].ic} ${m === 'nat' ? 'Natureza' : MAT[m].nome}</td><td>${feitas.length}/${ids.length}</td><td>${tot ? Math.round(ac / tot * 100) + '%' : '—'}</td><td>${dt ? dac + '/' + dt : '—'}</td><td>${turboDe(m) ? '🔥' : '—'}</td><td>${ult ? dataBR(ult) : '—'}</td></tr>`;
     }).join('');
     const erros = [];
     Object.keys(S.aulas).forEach(id => (S.aulas[id].erros || []).forEach(er => erros.push({ d: S.aulas[id].data, id, ...er })));
@@ -551,7 +586,7 @@
       }).join('')}</div></div>
 
       <h2>Por matéria</h2>
-      <div class="bloco"><table><tr><th>Matéria</th><th>Aulas feitas</th><th>Acerto de primeira</th><th>Última</th></tr>${porMat}</table></div>
+      <div class="bloco"><div style="overflow-x:auto"><table><tr><th>Matéria</th><th>Feitas</th><th>Acerto</th><th>Desafio</th><th>Nível</th><th>Última</th></tr>${porMat}</table></div><div class="muted">Acerto = de primeira, sem contar o desafio. Nível 🔥 = a próxima aula vem com as perguntas de desafio (liga quando ele acerta tudo; desliga se ficar abaixo de 70%).</div></div>
 
       <h2>Onde ele errou (mais recentes)</h2>
       <div class="bloco">${erros.length ? `<table><tr><th>Dia</th><th>Pergunta</th><th>Ele respondeu</th></tr>${erros.slice(0, 15).map(er => `<tr><td>${dataBR(er.d)}</td><td>${esc(er.p)}</td><td class="erro">${esc(er.r)}</td></tr>`).join('')}</table>` : '<span class="muted">Nenhum erro ainda.</span>'}</div>
@@ -577,6 +612,8 @@
         <div class="linha">Voz em português: <select id="in-vozpt">${vozesDe('pt').map(v => `<option ${v === voz('pt') ? 'selected' : ''}>${esc(v.name)}</option>`).join('') || '<option>nenhuma encontrada</option>'}</select></div>
         <div class="linha">Voz em inglês: <select id="in-vozen">${vozesDe('en').map(v => `<option ${v === voz('en') ? 'selected' : ''}>${esc(v.name)}</option>`).join('') || '<option>nenhuma encontrada</option>'}</select></div>
         <div class="muted">Troque a voz e toque em "Testar" até achar a que soa melhor. Se a lista estiver vazia, saia e volte para a área dos pais.</div>
+        <div class="linha">Perguntas de desafio 🔥: <select id="in-desafio">${[['auto', 'automático (liga quando ele acerta tudo)'], ['sempre', 'sempre'], ['nunca', 'nunca']].map(([v, n]) => `<option value="${v}" ${S.desafioModo === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+        <div class="linha">Montar palavras: <select id="in-ditado"><option value="1" ${S.ditado !== false ? 'selected' : ''}>ditado (a palavra fica escondida, só falada)</option><option value="0" ${S.ditado === false ? 'selected' : ''}>mostrar a palavra escrita</option></select></div>
         <div class="linha"><button class="btn" id="bt-pin">Trocar a senha dos pais</button></div>
       </div>
 
@@ -584,7 +621,7 @@
       <div class="bloco"><div class="muted">Vejam as aulas antes dele. Na prévia nada é gravado. "Refazer" libera a aula de novo para ele.</div>
         ${Object.keys(C.ordem).map(m => `<div style="margin-top:10px"><b>${MAT[m].ic} ${MAT[m].nome}</b>${C.ordem[m].map(id => {
           const a = C.aulas[id], r = S.aulas[id];
-          return `<div class="linha"><span style="flex:1">${a.ass} · ${esc(a.titulo)} ${r ? `<span class="muted">· feita ${dataBR(r.data)}, ${r.acertos}/${r.total}${S.missoes[id] ? ', missão ✅' : ''}</span>` : ''}</span>
+          return `<div class="linha"><span style="flex:1">${a.ass} · ${esc(a.titulo)} ${r ? `<span class="muted">· feita ${dataBR(r.data)}, ${r.acertos}/${r.total}${r.desafio ? ', desafio ' + r.desafio.ac + '/' + r.desafio.t : ''}${S.missoes[id] ? ', missão ✅' : ''}</span>` : ''}</span>
             <button class="btn" data-previa="${id}">Ver</button>${r ? `<button class="btn" data-refazer="${id}">Refazer</button>` : ''}</div>`;
         }).join('')}</div>`).join('')}</div>
 
@@ -608,6 +645,8 @@
     });
     on('#bt-destroca', () => { delete S.trocas[d]; salvar(); areaPais(); });
     app.querySelector('#in-vel').addEventListener('change', ev => { S.velocidade = +ev.target.value; salvar(); });
+    app.querySelector('#in-desafio').addEventListener('change', ev => { S.desafioModo = ev.target.value; salvar(); areaPais(); });
+    app.querySelector('#in-ditado').addEventListener('change', ev => { S.ditado = ev.target.value === '1'; salvar(); });
     ['pt', 'en'].forEach(l => app.querySelector('#in-voz' + l).addEventListener('change', ev => { S.vozes = S.vozes || {}; S.vozes[l] = ev.target.value; salvar(); falar(l === 'en' ? '[en:Hello! Good morning!]' : `Oi, ${S.nome}!`); }));
     on('#bt-vozpt', () => falar(`Oi, ${S.nome}! Eu sou o ${S.gato}, o gato astronauta.`));
     on('#bt-vozen', () => falar('[en:Hello! Good morning! Red, blue, yellow, green.]'));
