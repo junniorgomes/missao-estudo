@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b1640">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Missão Estudo</title>
+<meta name="claude:search" content="Site de estudos para criança pequena com tema espacial: um gato astronauta guia aulas curtas de leitura, matemática, inglês e natureza, com exercícios de tocar e montar palavras, estrelas que levam um foguete pelos planetas e missões para fazer longe da tela. Tem área dos pais com senha para acompanhar acertos, erros e tempo de tela.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --fundo:#0b1640; --fundo2:#14235e; --card:#1c2f78; --texto:#fff; --suave:#b9c6ff;
+  --port:#ff7a59; --mat:#ffc53d; --ing:#4cc9f0; --nat:#5ad17a;
+  --certo:#3ddc84; --errado:#ff5470; --ouro:#ffd54a;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--fundo);color:var(--texto);
+  font-family:'Baloo 2','Trebuchet MS','Segoe UI',system-ui,sans-serif;overscroll-behavior:none;
+  -webkit-user-select:none;user-select:none}
+body{background:radial-gradient(ellipse at 20% 0%,#24357f 0%,transparent 55%),radial-gradient(ellipse at 90% 100%,#2a1a6e 0%,transparent 50%),var(--fundo)}
+#ceu{position:fixed;inset:0;pointer-events:none;z-index:0}
+#app{position:relative;z-index:1;min-height:100%;padding:max(16px,env(safe-area-inset-top)) 20px 28px;max-width:1100px;margin:0 auto;display:flex;flex-direction:column}
+button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+h1,h2,h3{margin:0;line-height:1.15}
+.topo{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.topo .tit{flex:1}
+.topo h1{font-size:34px}
+.topo .sub{color:var(--suave);font-size:19px}
+.pill{background:rgba(255,255,255,.12);border-radius:999px;padding:6px 16px;font-size:22px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.btn{background:var(--card);border-radius:22px;padding:14px 24px;font-size:24px;font-weight:700;box-shadow:0 6px 0 rgba(0,0,0,.28);transition:transform .08s}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.28)}
+.btn.grande{font-size:30px;padding:20px 34px}
+.btn.verde{background:var(--certo);color:#06301a}
+.btn.ouro{background:var(--ouro);color:#3b2a00}
+.btn.claro{background:rgba(255,255,255,.14)}
+.btn.peq{font-size:18px;padding:8px 16px;border-radius:14px}
+.icone-btn{width:64px;height:64px;border-radius:50%;font-size:30px;background:rgba(255,255,255,.13);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.centro{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:20px}
+.fala-gato{display:flex;align-items:center;gap:16px;max-width:820px}
+.balao{background:#fff;color:#1a2350;border-radius:26px;padding:16px 24px;font-size:26px;font-weight:600;position:relative;text-align:left}
+.balao:before{content:'';position:absolute;left:-14px;top:30px;border:10px solid transparent;border-right:14px solid #fff;border-left:0}
+.gato{width:140px;height:140px;flex:none}
+.gato.flutua{animation:flutua 3s ease-in-out infinite}
+@keyframes flutua{50%{transform:translateY(-10px) rotate(-3deg)}}
+/* Início */
+.materias{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;width:100%;margin-top:8px}
+.mcard{border-radius:30px;padding:26px 22px;text-align:left;display:flex;align-items:center;gap:18px;font-size:30px;font-weight:800;box-shadow:0 8px 0 rgba(0,0,0,.3);min-height:150px;position:relative}
+.mcard .ic{font-size:64px}
+.mcard small{display:block;font-size:20px;font-weight:600;opacity:.85}
+.mcard.feito{filter:saturate(.5);opacity:.75}
+.mcard.feito:after{content:'✔';position:absolute;right:20px;top:14px;font-size:44px}
+.c-port{background:var(--port);color:#3a1004}.c-mat{background:var(--mat);color:#3a2a00}
+.c-ing{background:var(--ing);color:#05304a}.c-nat{background:var(--nat);color:#06301a}
+.combustivel{display:flex;align-items:center;gap:10px;font-size:20px;color:var(--suave)}
+.barra{width:180px;height:18px;border-radius:9px;background:rgba(255,255,255,.15);overflow:hidden}
+.barra i{display:block;height:100%;background:linear-gradient(90deg,#ff9f43,#ffd54a);border-radius:9px}
+.viagem{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+.viagem .pl{width:38px;height:38px}
+.viagem .pl.nao{opacity:.25;filter:grayscale(1)}
+.viagem .rk{font-size:30px}
+/* Planetas desenhados */
+.pl{display:inline-block;width:76px;height:76px;border-radius:50%;position:relative;vertical-align:middle;box-shadow:inset -8px -8px 16px rgba(0,0,0,.35)}
+.pl-mercurio{background:radial-gradient(circle at 35% 35%,#d8d4cf,#8b8580)}
+.pl-venus{background:radial-gradient(circle at 35% 35%,#fff1c2,#e0b25c)}
+.pl-terra{background:radial-gradient(circle at 30% 30%,#5ad17a 0 18%,transparent 19%),radial-gradient(circle at 68% 62%,#5ad17a 0 22%,transparent 23%),radial-gradient(circle at 35% 35%,#5fb6ff,#1d5fd1)}
+.pl-lua{background:radial-gradient(circle at 60% 40%,#bdbdbd 0 10%,transparent 11%),radial-gradient(circle at 35% 65%,#bdbdbd 0 8%,transparent 9%),radial-gradient(circle at 35% 35%,#f4f4f4,#a9a9a9)}
+.pl-marte{background:radial-gradient(circle at 35% 35%,#ff8a5c,#b0341b)}
+.pl-jupiter{background:repeating-linear-gradient(0deg,#e8c39e 0 12%,#c07a4a 12% 20%,#f1dcc3 20% 30%),#d9a066}
+.pl-saturno{background:radial-gradient(circle at 35% 35%,#fbe7a8,#caa45a)}
+.pl-saturno:after{content:'';position:absolute;left:-28%;top:40%;width:156%;height:20%;border:4px solid #e9d39a;border-radius:50%;transform:rotate(-18deg);box-sizing:border-box}
+.pl-urano{background:radial-gradient(circle at 35% 35%,#c9f6f6,#5ec7cf)}
+.pl-netuno{background:radial-gradient(circle at 35% 35%,#7aa7ff,#2340b8)}
+.pl-sol{background:radial-gradient(circle at 40% 40%,#fff6b0,#ffb300);box-shadow:0 0 30px #ffb300}
+.plnome{display:inline-flex;flex-direction:column;align-items:center;gap:6px;vertical-align:middle;margin:0 6px}
+.plnome small{font-size:20px;font-weight:700;letter-spacing:0}
+/* Aula */
+.aula-topo{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.aula-topo .prog{flex:1;height:16px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden}
+.aula-topo .prog i{display:block;height:100%;background:var(--ouro);transition:width .3s}
+.visual{font-size:96px;line-height:1.15;letter-spacing:4px}
+.visual.miudo{font-size:58px}
+.texto-ler{background:#fffdf3;color:#1a2350;border-radius:24px;padding:18px 30px;font-size:44px;font-weight:700;max-width:900px;line-height:1.3}
+.texto-ler.longo{font-size:34px;text-align:left}
+.pergunta{font-size:30px;font-weight:700;max-width:900px}
+.opcoes{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;width:100%}
+.op{background:#fff;color:#1a2350;border-radius:26px;min-width:170px;min-height:130px;padding:14px 26px;font-size:36px;font-weight:800;box-shadow:0 7px 0 rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;gap:8px}
+.op.emoji{font-size:72px}
+.op.certo{background:var(--certo);color:#06301a;animation:pula .4s}
+.op.errado{background:var(--errado);color:#fff;animation:treme .4s}
+.op.dica{outline:6px solid var(--ouro)}
+.op:disabled{opacity:1}
+@keyframes treme{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+@keyframes pula{50%{transform:scale(1.1)}}
+.slots{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;min-height:110px}
+.slot{min-width:92px;height:100px;border-radius:20px;border:4px dashed rgba(255,255,255,.4);display:flex;align-items:center;justify-content:center;font-size:52px;font-weight:800;padding:0 10px}
+.slot.cheio{border:0;background:var(--certo);color:#06301a}
+.op.usado{visibility:hidden}
+.op.seq{min-width:100px;min-height:100px;font-size:52px}
+.estrelas-ganhas{font-size:72px;letter-spacing:6px}
+.estrela-voa{position:fixed;font-size:60px;pointer-events:none;z-index:50;animation:voa 1s ease-out forwards}
+@keyframes voa{to{transform:translate(var(--dx),var(--dy)) scale(.3);opacity:0}}
+.missao{background:linear-gradient(135deg,#2b3f9a,#3a1f8a);border:4px solid var(--ouro);border-radius:30px;padding:26px 32px;font-size:30px;font-weight:600;max-width:860px;text-align:left}
+.missao h2{font-size:34px;margin-bottom:8px;color:var(--ouro)}
+.segurar{position:relative;overflow:hidden}
+.segurar .enche{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.35)}
+/* Pais */
+.pais{font-family:system-ui,'Segoe UI',sans-serif;-webkit-user-select:text;user-select:text}
+.pais h2{font-size:24px;margin:22px 0 10px}
+.pais .bloco{background:var(--fundo2);border-radius:18px;padding:16px 18px;margin-bottom:12px;font-size:17px;line-height:1.5}
+.pais table{width:100%;border-collapse:collapse;font-size:16px}
+.pais td,.pais th{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.1);text-align:left;vertical-align:top}
+.pais .dias{display:flex;gap:8px;flex-wrap:wrap}
+.pais .dia{background:rgba(255,255,255,.1);border-radius:12px;padding:8px 12px;text-align:center;min-width:70px}
+.pais .dia.ok{background:#1f7a49}
+.pais .dia.meio{background:#7a6a1f}
+.pais input,.pais select{font:inherit;font-size:17px;padding:8px 10px;border-radius:10px;border:0;background:#fff;color:#111}
+.pais .linha{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.pais .btn{font-size:17px;padding:9px 16px;border-radius:12px;box-shadow:0 3px 0 rgba(0,0,0,.3)}
+.pais .muted{color:var(--suave);font-size:15px}
+.pais .erro{color:#ffb3c0}
+.teclado{display:grid;grid-template-columns:repeat(3,90px);gap:14px;justify-content:center}
+.teclado button{height:80px;border-radius:20px;background:var(--card);font-size:34px;font-weight:800}
+.pinvis{font-size:44px;letter-spacing:14px;min-height:60px}
+.canto{position:fixed;right:14px;bottom:12px;z-index:5;opacity:.55;font-size:15px;background:rgba(255,255,255,.1);padding:8px 14px;border-radius:12px}
+@media (max-width:700px){
+  .visual{font-size:72px}.texto-ler{font-size:32px}.pergunta{font-size:24px}
+  .op{min-width:130px;min-height:100px;font-size:28px}.op.emoji{font-size:56px}
+  .gato{width:100px;height:100px}.balao{font-size:20px}.mcard{font-size:24px;min-height:110px}.mcard .ic{font-size:48px}
+}
+@media (max-width:520px){
+  #app{padding-left:12px;padding-right:12px}
+  .aula-topo .pill{max-width:46vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;font-size:17px}
+  .icone-btn{width:52px;height:52px;font-size:24px}
+  .slots{gap:6px;min-height:70px}.slot{min-width:44px;height:62px;font-size:34px;border-radius:14px;padding:0 4px}
+  .op.seq{min-width:62px;min-height:62px;font-size:34px;padding:8px 12px}
+  .opcoes{gap:12px}.op{min-width:110px;min-height:86px;font-size:24px;padding:10px 16px}.op.emoji{font-size:48px}
+  .texto-ler{font-size:26px;padding:14px 18px}.texto-ler.longo{font-size:22px}
+  .visual{font-size:60px}.visual.miudo{font-size:38px}.pl{width:58px;height:58px}
+  .missao{font-size:22px;padding:18px}.missao h2{font-size:26px}.btn.grande{font-size:24px;padding:16px 24px}
+  .topo h1{font-size:28px}
+}
+</style>
+</head>
+<body>
+<canvas id="ceu"></canvas>
+<div id="app"></div>
+<script src="config.js"></script>
+<script src="conteudo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

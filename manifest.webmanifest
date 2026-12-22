@@ -1,0 +1,10 @@
+{
+  "name": "Missão Estudo",
+  "short_name": "Missão Estudo",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0b1640",
+  "theme_color": "#0b1640",
+  "icons": [{ "src": "icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
